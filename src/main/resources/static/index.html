@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pila LIFO - Examen Parcial</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; text-align: center; margin: 0; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
+        .controls { margin-bottom: 20px; }
+        input { padding: 10px; margin: 5px; width: calc(45% - 12px); border: 1px solid #ccc; border-radius: 5px; }
+        button { padding: 10px 15px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #0056b3; }
+        .btn-pop { background: #dc3545; }
+        .btn-pop:hover { background: #a71d2a; }
+        .btn-peek { background: #17a2b8; }
+        .btn-peek:hover { background: #117a8b; }
+        
+        .pila-visual { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 250px; background: #e9ecef; border: 2px solid #ced4da; border-radius: 10px; padding: 10px; }
+        .tarea-item { width: 80%; padding: 15px; margin: 5px 0; background: #28a745; color: white; border-radius: 5px; font-weight: bold; position: relative; animation: slideIn 0.3s ease-out; }
+        
+        @keyframes slideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        #mensaje { margin-top: 15px; color: #555; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>API REST: Pila (En Memoria)</h1>
+    <p>Operaciones LIFO: Last In, First Out</p>
+
+    <div class="controls">
+        <input type="number" id="taskId" placeholder="ID (Ej: 1)">
+        <input type="text" id="taskName" placeholder="Nombre Tarea (Ej: Leer libro)">
+        <br>
+        <button onclick="pushTask()">Push (Insertar)</button>
+        <button class="btn-peek" onclick="peekTask()">Peek (Ver Tope)</button>
+        <button class="btn-pop" onclick="popTask()">Pop (Extraer)</button>
+    </div>
+
+    <div class="pila-visual" id="pilaContainer">
+        <!-- Las tareas se irán dibujando aquí visualmente -->
+    </div>
+    
+    <p id="mensaje"></p>
+</div>
+
+<script>
+    // Variables locales para simular visualmente la pila del servidor
+    let pilaVirtual = [];
+
+    // Llamada API POST a /push
+    async function pushTask() {
+        const id = document.getElementById("taskId").value;
+        const nombre = document.getElementById("taskName").value;
+
+        if(!id || !nombre) { alert("Completa ID y Nombre"); return; }
+
+        const payload = { id: parseInt(id), nombre: nombre };
+
+        try {
+            const response = await fetch('/api/pila/push', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if(response.ok) {
+                const data = await response.json();
+                pilaVirtual.unshift(data); // Insertamos visualmente en el tope (inicio del array)
+                renderPila();
+                mostrarMensaje(`Push exitoso: Insertado ID ${data.id} - ${data.nombre}`);
+                document.getElementById("taskId").value = '';
+                document.getElementById("taskName").value = '';
+            }
+        } catch(error) { mostrarMensaje("Error al conectar con el servidor."); }
+    }
+
+    // Llamada API GET a /peek
+    async function peekTask() {
+        try {
+            const response = await fetch('/api/pila/peek');
+            if(response.status === 204) {
+                mostrarMensaje("La pila está vacía (No Content)");
+            } else if(response.ok) {
+                const data = await response.json();
+                mostrarMensaje(`Peek: El tope es ID ${data.id} - ${data.nombre}`);
+                // Resaltar visualmente el tope actual
+                const primerCaja = document.querySelector('.tarea-item');
+                if(primerCaja) { 
+                    primerCaja.style.backgroundColor = '#ffc107'; 
+                    setTimeout(() => primerCaja.style.backgroundColor = '#28a745', 1000);
+                }
+            }
+        } catch(error) { mostrarMensaje("Error al conectar."); }
+    }
+
+    // Llamada API DELETE a /pop
+    async function popTask() {
+        try {
+            const response = await fetch('/api/pila/pop', { method: 'DELETE' });
+            if(response.status === 204) {
+                mostrarMensaje("La pila ya está vacía, no hay nada que extraer.");
+            } else if(response.ok) {
+                const data = await response.json();
+                mostrarMensaje(`Pop exitoso: Se extrajo ID ${data.id} - ${data.nombre}`);
+                pilaVirtual.shift(); // Quitamos visualmente el tope
+                renderPila();
+            }
+        } catch(error) { mostrarMensaje("Error al borrar."); }
+    }
+
+    function renderPila() {
+        const container = document.getElementById("pilaContainer");
+        container.innerHTML = '';
+        if(pilaVirtual.length === 0) {
+            container.innerHTML = '<span style="color: #999;">-- Pila vacía --</span>';
+            return;
+        }
+        
+        pilaVirtual.forEach((tarea, index) => {
+            const div = document.createElement("div");
+            div.className = "tarea-item";
+            // El primer elemento es el tope (cima)
+            div.innerHTML = index === 0 ? `<strong>[TOPE]</strong> ID: ${tarea.id} - ${tarea.nombre}` : `ID: ${tarea.id} - ${tarea.nombre}`;
+            container.appendChild(div);
+        });
+    }
+
+    function mostrarMensaje(texto) {
+        document.getElementById("mensaje").innerText = texto;
+    }
+
+    // Inicializar la vista
+    renderPila();
+</script>
+
+</body>
+</html>
